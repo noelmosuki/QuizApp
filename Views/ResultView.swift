@@ -13,30 +13,43 @@ private struct ConfettiParticle: Identifiable {
 // ファンファーレオーバーレイ（正解時）
 private struct FanfareOverlay: View {
     let isBonus: Bool
+    let isCommitment: Bool
 
     @State private var particles: [ConfettiParticle] = []
     @State private var show = false
     @State private var xpOffset: CGFloat = 0
     @State private var xpOpacity: Double = 0
 
-    private let colors: [Color] = [.yellow, .orange, .green, .blue, .pink, .purple]
+    private let colors: [Color] = [.yellow, .orange, .green, .blue, .pink, .purple, .red]
+
+    private var label: String {
+        if isCommitment { return "経験値 × 5 UP！！" }
+        if isBonus      { return "経験値 × 2 UP！" }
+        return "経験値 UP！"
+    }
+
+    private var labelColor: Color {
+        if isCommitment { return .red }
+        if isBonus      { return .orange }
+        return .green
+    }
+
+    private var particleCount: Int {
+        isCommitment ? 40 : 28
+    }
 
     var body: some View {
         ZStack {
-            // 紙吹雪
             ForEach(particles) { p in
                 ConfettiView(particle: p, show: show)
             }
 
-            // 経験値UPテキスト
             HStack(spacing: 6) {
-                Image(systemName: "star.fill")
-                    .foregroundStyle(.yellow)
-                Text(isBonus ? "経験値 × 2 UP！" : "経験値 UP！")
-                    .font(.system(size: isBonus ? 22 : 18, weight: .black))
-                    .foregroundStyle(isBonus ? .orange : .green)
-                Image(systemName: "star.fill")
-                    .foregroundStyle(.yellow)
+                Image(systemName: "star.fill").foregroundStyle(.yellow)
+                Text(label)
+                    .font(.system(size: isCommitment ? 22 : 18, weight: .black))
+                    .foregroundStyle(labelColor)
+                Image(systemName: "star.fill").foregroundStyle(.yellow)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
@@ -49,7 +62,7 @@ private struct FanfareOverlay: View {
         }
         .allowsHitTesting(false)
         .onAppear {
-            particles = (0..<28).map { i in
+            particles = (0..<particleCount).map { i in
                 ConfettiParticle(
                     x: CGFloat.random(in: 0...1),
                     color: colors[i % colors.count],
@@ -58,15 +71,12 @@ private struct FanfareOverlay: View {
                     delay: Double.random(in: 0...0.4)
                 )
             }
-
-            // 少し遅らせてから起動
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 withAnimation(.easeOut(duration: 0.25)) {
                     show = true
                     xpOffset = -40
                     xpOpacity = 1
                 }
-                // フワッと上に消える
                 withAnimation(.easeIn(duration: 0.5).delay(1.4)) {
                     xpOffset = -90
                     xpOpacity = 0
@@ -91,10 +101,7 @@ private struct ConfettiView: View {
                 .frame(width: particle.size, height: particle.size * 0.5)
                 .rotationEffect(.degrees(rotation))
                 .opacity(opacity)
-                .position(
-                    x: particle.x * geo.size.width,
-                    y: yOffset
-                )
+                .position(x: particle.x * geo.size.width, y: yOffset)
                 .onAppear {
                     DispatchQueue.main.asyncAfter(deadline: .now() + particle.delay) {
                         withAnimation(.easeIn(duration: 1.2)) {
@@ -114,13 +121,41 @@ struct ResultView: View {
     let item: QuizItem
     let isCorrect: Bool
     let isBonus: Bool
+    let isCommitment: Bool
     let onNext: () -> Void
     let onLearned: () -> Void
+    let onPractice: (() -> Void)?
+
+    @State private var showPracticeView = false
+
+    private var bannerColor: Color {
+        if isCommitment { return .red }
+        return isCorrect ? .green : .red
+    }
+
+    private var bonusLabel: String? {
+        if isCommitment {
+            return isCorrect ? "コミット: スコア +5 獲得！！" : "コミット: ×5 ペナルティ！！"
+        }
+        if isBonus {
+            return isCorrect ? "ボーナス: スコア +2 獲得！" : "ボーナス: ミスカウント ×2"
+        }
+        return nil
+    }
+
+    private var scoreLabel: String? {
+        if isCommitment && isCorrect { return "+5" }
+        if isBonus && isCorrect { return "+2" }
+        return nil
+    }
 
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                if isBonus {
+                // バナー（ボーナス / コミット）
+                if isCommitment {
+                    CommitmentBanner()
+                } else if isBonus {
                     BonusBanner()
                 }
 
@@ -131,15 +166,15 @@ struct ResultView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(isCorrect ? "正解！" : "不正解")
                             .font(.system(size: 20, weight: .bold))
-                        if isBonus {
-                            Text(isCorrect ? "ボーナス: スコア +2 獲得！" : "ボーナス: ミスカウント ×2")
+                        if let label = bonusLabel {
+                            Text(label)
                                 .font(.system(size: 13, weight: .medium))
                                 .opacity(0.88)
                         }
                     }
                     Spacer()
-                    if isBonus && isCorrect {
-                        Text("+2")
+                    if let score = scoreLabel {
+                        Text(score)
                             .font(.system(size: 22, weight: .black, design: .rounded))
                             .foregroundStyle(.white.opacity(0.9))
                     }
@@ -147,7 +182,7 @@ struct ResultView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
-                .padding(.vertical, isBonus ? 14 : 20)
+                .padding(.vertical, (isBonus || isCommitment) ? 14 : 20)
                 .background(isCorrect ? Color.green : Color.red)
 
                 ScrollView {
@@ -193,7 +228,25 @@ struct ResultView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
 
-                    if !isBonus {
+                    // 不正解 & 英単語 → 練習ボタン
+                    if !isCorrect && item.quizCategory == .english && !isBonus && !isCommitment {
+                        Button {
+                            showPracticeView = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "dumbbell.fill")
+                                Text("練習する")
+                            }
+                            .font(.system(size: 16, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(Color.orange.opacity(0.15))
+                            .foregroundStyle(.orange)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                    }
+
+                    if !isBonus && !isCommitment {
                         Button(action: onLearned) {
                             Text("覚えた・今後出題しない")
                                 .font(.system(size: 16))
@@ -212,9 +265,16 @@ struct ResultView: View {
 
             // 正解時ファンファーレ
             if isCorrect {
-                FanfareOverlay(isBonus: isBonus)
+                FanfareOverlay(isBonus: isBonus, isCommitment: isCommitment)
             }
         }
         .ignoresSafeArea(edges: .bottom)
+        .fullScreenCover(isPresented: $showPracticeView) {
+            PracticeView(
+                item: item,
+                onCommit: { onPractice?() },
+                onDismiss: { showPracticeView = false }
+            )
+        }
     }
 }

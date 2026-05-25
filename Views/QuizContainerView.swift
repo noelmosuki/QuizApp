@@ -15,6 +15,11 @@ struct QuizContainerView: View {
                 } onHome: {
                     dismiss()
                 }
+            } else if vm.showCommitmentChallenge {
+                CommitmentChallengeView(
+                    onAccept: { vm.acceptCommitment() },
+                    onDecline: { vm.declineCommitment() }
+                )
             } else if vm.showBonusMinigame {
                 BonusMinigameView(
                     onCatch: { vm.acceptBonus() },
@@ -26,17 +31,19 @@ struct QuizContainerView: View {
                         item: item,
                         isCorrect: vm.lastResult ?? false,
                         isBonus: vm.isBonusQuestion,
+                        isCommitment: vm.isCommitmentQuestion,
                         onNext: { vm.next() },
-                        onLearned: { vm.markLearned() }
+                        onLearned: { vm.markLearned() },
+                        onPractice: { vm.commitItem(item: item) }
                     )
                 } else {
                     switch item.quizCategory {
                     case .toeic:
-                        TOEICQuizView(item: item, index: vm.currentIndex, total: vm.totalCount, isBonus: vm.isBonusQuestion) { answer in
+                        TOEICQuizView(item: item, index: vm.currentIndex, total: vm.totalCount, isBonus: vm.isBonusQuestion, isCommitment: vm.isCommitmentQuestion) { answer in
                             vm.submitAnswer(userInput: answer)
                         }
                     case .english:
-                        EnglishQuizView(item: item, index: vm.currentIndex, total: vm.totalCount, isBonus: vm.isBonusQuestion) { answer in
+                        EnglishQuizView(item: item, index: vm.currentIndex, total: vm.totalCount, isBonus: vm.isBonusQuestion, isCommitment: vm.isCommitmentQuestion) { answer in
                             vm.submitAnswer(userInput: answer)
                         }
                     }

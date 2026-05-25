@@ -21,8 +21,16 @@ class QuizViewModel: ObservableObject {
     @Published var showBonusMinigame: Bool = false
     @Published var isBonusQuestion: Bool = false
 
+    // コミット問題
+    @Published var showCommitmentChallenge: Bool = false
+    @Published var isCommitmentQuestion: Bool = false
+
+    // 練習モード
+    @Published var showPractice: Bool = false
+
     private var items: [QuizItem] = []
     private var bonusPool: [QuizItem] = []
+    private var commitmentPool: [QuizItem] = []
     private var correctStreak: Int = 0
     private let service: FirestoreService
     private let sessionSize = 10
@@ -54,7 +62,13 @@ class QuizViewModel: ObservableObject {
             showResult = false
             showBonusMinigame = false
             isBonusQuestion = false
+            showCommitmentChallenge = false
+            isCommitmentQuestion = false
+            showPractice = false
             currentItem = items.first
+
+            // コミット問題プールを取得
+            commitmentPool = (try? await service.fetchCommitmentItems()) ?? []
         } catch {
             print("Fetch error: \(error)")
         }
@@ -75,20 +89,32 @@ class QuizViewModel: ObservableObject {
         showResult = true
 
         if isCorrect {
-            correctCount += isBonusQuestion ? 2 : 1
-            if !isBonusQuestion { correctStreak += 1 }
+            if isBonusQuestion {
+                correctCount += 2
+            } else if isCommitmentQuestion {
+                correctCount += 5
+            } else {
+                correctCount += 1
+                correctStreak += 1
+            }
         } else {
-            if !isBonusQuestion { correctStreak = 0 }
+            if !isBonusQuestion && !isCommitmentQuestion {
+                correctStreak = 0
+            }
         }
 
         let isBonus = isBonusQuestion
+        let isCommitment = isCommitmentQuestion
         Task {
             if isCorrect {
                 try? await service.recordCorrect(item: item)
             } else {
-                try? await service.recordWrong(item: item)
                 if isBonus {
-                    try? await service.recordWrong(item: item)  // ×2ペナルティ
+                    try? await service.recordWrong(item: item, count: 2)
+                } else if isCommitment {
+                    try? await service.recordWrong(item: item, count: 5)
+                } else {
+                    try? await service.recordWrong(item: item)
                 }
             }
         }
@@ -108,7 +134,23 @@ class QuizViewModel: ObservableObject {
             return
         }
 
+        if isCommitmentQuestion {
+            isCommitmentQuestion = false
+            if currentIndex < items.count {
+                currentItem = items[currentIndex]
+            } else {
+                isFinished = true
+            }
+            return
+        }
+
         currentIndex += 1
+
+        // 10問ごとにコミット問題トリガー
+        if !commitmentPool.isEmpty && currentIndex > 0 && currentIndex % 10 == 0 && currentIndex < items.count {
+            showCommitmentChallenge = true
+            return
+        }
 
         // 3連続正解でボーナス問題トリガー
         if correctStreak >= 3 && !bonusPool.isEmpty && currentIndex < items.count {
@@ -140,10 +182,29 @@ class QuizViewModel: ObservableObject {
         }
     }
 
+    func acceptCommitment() {
+        showCommitmentChallenge = false
+        isCommitmentQuestion = true
+        totalCount += 1
+        currentItem = commitmentPool.removeFirst()
+    }
+
+    func declineCommitment() {
+        showCommitmentChallenge = false
+        if currentIndex < items.count {
+            currentItem = items[currentIndex]
+        } else {
+            isFinished = true
+        }
+    }
+
+    func commitItem(item: QuizItem) {
+        Task { try? await service.markCommitment(item: item) }
+    }
+
     func markLearned() {
         guard let item = currentItem else { return }
         Task { try? await service.markLearned(item: item) }
         next()
     }
-
 }

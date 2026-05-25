@@ -5,13 +5,16 @@ struct TOEICQuizView: View {
     let index: Int
     let total: Int
     let isBonus: Bool
+    var isCommitment: Bool = false
     let onAnswer: (String) -> Void
 
     var body: some View {
         let parsed = item.parseTOEIC()
 
         VStack(spacing: 0) {
-            if isBonus {
+            if isCommitment {
+                CommitmentBanner()
+            } else if isBonus {
                 BonusBanner()
             }
             // プログレス

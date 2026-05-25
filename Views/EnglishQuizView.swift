@@ -5,6 +5,7 @@ struct EnglishQuizView: View {
     let index: Int
     let total: Int
     let isBonus: Bool
+    var isCommitment: Bool = false
     let onAnswer: (String) -> Void
 
     @State private var input: String = ""
@@ -12,7 +13,9 @@ struct EnglishQuizView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if isBonus {
+            if isCommitment {
+                CommitmentBanner()
+            } else if isBonus {
                 BonusBanner()
             }
             ProgressHeader(index: index, total: total)
