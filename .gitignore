@@ -1,0 +1,15 @@
+# Xcode
+*.xcuserstate
+xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+.build/
+
+# Firebase
+GoogleService-Info.plist
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.swiftpm/
