@@ -150,8 +150,9 @@ struct PracticeView: View {
             // 単語
             Text(item.word)
                 .font(.system(size: 42, weight: .bold, design: .rounded))
-                .minimumScaleFactor(0.3)
+                .minimumScaleFactor(0.2)
                 .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.horizontal, 24)
 
             if showWrongFeedback {
