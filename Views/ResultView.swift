@@ -228,8 +228,8 @@ struct ResultView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
 
-                    // 不正解 & 英単語 → 練習ボタン
-                    if !isCorrect && item.quizCategory == .english && !isBonus && !isCommitment {
+                    // 不正解 → 練習ボタン（ボーナス・コミット問題は除く）
+                    if !isCorrect && !isBonus && !isCommitment {
                         Button {
                             showPracticeView = true
                         } label: {
