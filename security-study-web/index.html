@@ -26,7 +26,11 @@ const $=id=>document.getElementById(id);
 let bank=[],session=[],index=0,answers={},mode="通常演習",wrongIds=new Set(JSON.parse(localStorage.getItem("sc_wrong")||"[]")),favoriteIds=new Set(JSON.parse(localStorage.getItem("sc_favorites")||"[]")),timerLeft=100*60,timerId=null,timerPaused=false;
 const STORE="sc_study_history_v1",letters=["ア","イ","ウ","エ"];
 function readHistory(){try{return JSON.parse(localStorage.getItem(STORE)||"[]")}catch(e){return []}}
-function saveWrong(){localStorage.setItem("sc_wrong",JSON.stringify([...wrongIds]))}\nfunction saveFavorites(){localStorage.setItem("sc_favorites",JSON.stringify([...favoriteIds]))}\nfunction stopTimer(){if(timerId){clearInterval(timerId);timerId=null}}\nfunction updateTimer(){const m=Math.floor(timerLeft/60),s=timerLeft%60;$("timerDisplay").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");$("timerDisplay").style.color=timerLeft<300?"var(--bad)":"var(--accent)"}\nfunction startTimer(){stopTimer();timerLeft=100*60;timerPaused=false;$("timerToggle").textContent="一時停止";updateTimer();timerId=setInterval(()=>{if(timerPaused)return;timerLeft--;updateTimer();if(timerLeft<=0){stopTimer();finish(true)}},1000)}
+function saveWrong(){localStorage.setItem("sc_wrong",JSON.stringify([...wrongIds]))}
+function saveFavorites(){localStorage.setItem("sc_favorites",JSON.stringify([...favoriteIds]))}
+function stopTimer(){if(timerId){clearInterval(timerId);timerId=null}}
+function updateTimer(){const m=Math.floor(timerLeft/60),s=timerLeft%60;$("timerDisplay").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");$("timerDisplay").style.color=timerLeft<300?"var(--bad)":"var(--accent)"}
+function startTimer(){stopTimer();timerLeft=100*60;timerPaused=false;$("timerToggle").textContent="一時停止";updateTimer();timerId=setInterval(()=>{if(timerPaused)return;timerLeft--;updateTimer();if(timerLeft<=0){stopTimer();finish(true)}},1000)}
 function show(section){["home","quiz","result","history"].forEach(id=>$(id).classList.toggle("hidden",id!==section))}
 function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -47,7 +51,10 @@ $("finalScore").textContent=Math.round(correct/session.length*100)+"%";$("finalS
 $("resultReview").innerHTML=session.map(q=>{const ok=answers[q.id]===q.answer;return '<div class="review-item"><b>'+(ok?"✓":"×")+' 問'+q.id+'：'+esc(q.category)+'</b><div>'+esc(q.question)+'</div><div class="small">正解：'+letters[q.answer]+' ／ あなたの回答：'+(answers[q.id]===undefined?"未回答":letters[answers[q.id]])+'</div></div>'}).join("");$("retryWrong").disabled=!wrong.length;show("result");updateStats()}
 function openHistory(){const h=readHistory(),total=h.reduce((s,x)=>s+x.total,0),correct=h.reduce((s,x)=>s+x.correct,0);$("histSessions").textContent=h.length;$("histCorrect").textContent=correct;$("histRate").textContent=total?Math.round(correct/total*100)+"%":"—";$("historyList").innerHTML=h.length?h.slice(0,20).map(x=>'<div class="review-item"><b>'+new Date(x.date).toLocaleString("ja-JP")+'</b><div>'+esc(x.mode)+'：'+x.correct+'/'+x.total+'問（'+Math.round(x.correct/x.total*100)+'%）</div></div>').join(""):"まだ履歴がありません。";show("history")}
 $("startAll").onclick=()=>{const n=Number($("countFilter").value);start(shuffle(filtered()).slice(0,n),n+"問ランダム演習")};
-$("startWrong").onclick=()=>start(bank.filter(q=>wrongIds.has(q.id)),"間違い復習");\n$("startFavorites").onclick=()=>start(bank.filter(q=>favoriteIds.has(q.id)),"お気に入り");\n$("favoriteToggle").onclick=()=>{const id=session[index].id;if(favoriteIds.has(id))favoriteIds.delete(id);else favoriteIds.add(id);saveFavorites();$("favoriteToggle").classList.toggle("active",favoriteIds.has(id));$("favoriteToggle").textContent=favoriteIds.has(id)?"♥ お気に入り済み":"♡ お気に入り"};\n$("timerToggle").onclick=()=>{timerPaused=!timerPaused;$("timerToggle").textContent=timerPaused?"再開":"一時停止"};
+$("startWrong").onclick=()=>start(bank.filter(q=>wrongIds.has(q.id)),"間違い復習");
+$("startFavorites").onclick=()=>start(bank.filter(q=>favoriteIds.has(q.id)),"お気に入り");
+$("favoriteToggle").onclick=()=>{const id=session[index].id;if(favoriteIds.has(id))favoriteIds.delete(id);else favoriteIds.add(id);saveFavorites();$("favoriteToggle").classList.toggle("active",favoriteIds.has(id));$("favoriteToggle").textContent=favoriteIds.has(id)?"♥ お気に入り済み":"♡ お気に入り"};
+$("timerToggle").onclick=()=>{timerPaused=!timerPaused;$("timerToggle").textContent=timerPaused?"再開":"一時停止"};
 $("startRandom").onclick=()=>start(shuffle(filtered()).slice(0,10),"ランダム10問");
 $("next").onclick=()=>{if(index<session.length-1){index++;render()}else finish()};
 $("prev").onclick=()=>{if(index>0){index--;render()}};
